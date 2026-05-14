@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "ValcoCafe Rider",
+    "slug": "valcocafe-rider-mobile",
+    "version": "0.1.0",
+    "scheme": "valcocafe-rider",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "updates": {
+      "enabled": false
+    },
+    "splash": {
+      "backgroundColor": "#0e0c0a"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.valcocafe.rider"
+    },
+    "android": {
+      "package": "com.valcocafe.rider",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0e0c0a"
+      }
+    }
+  }
+}

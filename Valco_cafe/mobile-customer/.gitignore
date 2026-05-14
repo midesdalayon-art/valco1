@@ -1,0 +1,6 @@
+.expo/
+.gradle/
+android/
+node_modules/
+dist/
+*.log

@@ -1,0 +1,12 @@
+{
+  "name": "valcocafe-rider-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "../mobile/node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "..\\mobile\\node_modules\\.bin\\expo.cmd start",
+    "android": "..\\mobile\\node_modules\\.bin\\expo.cmd run:android",
+    "ios": "..\\mobile\\node_modules\\.bin\\expo.cmd run:ios",
+    "web": "..\\mobile\\node_modules\\.bin\\expo.cmd start --web"
+  }
+}

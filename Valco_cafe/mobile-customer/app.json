@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "ValcoCafe Customer",
+    "slug": "valcocafe-customer-mobile",
+    "version": "0.1.0",
+    "scheme": "valcocafe-customer",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "updates": {
+      "enabled": false
+    },
+    "splash": {
+      "backgroundColor": "#0b0908"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.valcocafe.customer"
+    },
+    "android": {
+      "package": "com.valcocafe.customer",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0908"
+      }
+    }
+  }
+}

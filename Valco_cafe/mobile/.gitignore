@@ -1,0 +1,7 @@
+dist/
+dist-*/
+.expo/
+.gradle-user/
+.gradle-user-2/
+node_modules/
+*.log

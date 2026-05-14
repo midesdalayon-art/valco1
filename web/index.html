@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="google" content="notranslate">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta name="referrer" content="same-origin">
+  <meta name="google-signin-client_id" content="378079385099-il67pe9plqbpmrj1pboj5pv01312i1o0.apps.googleusercontent.com">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="valco">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>valco</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body translate="no">
+  <script>
+    // This is browser hardening, not true secrecy.
+    // Anything shipped to the browser can still be inspected by a determined user.
+    // The goal here is to reduce casual access to devtools shortcuts and source menus
+    // in production builds while keeping localhost debugging usable.
+    (function () {
+      const host = window.location.hostname;
+      const isLocalDev =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '::1';
+
+      if (isLocalDev) {
+        return;
+      }
+
+      document.addEventListener(
+        'contextmenu',
+        (event) => event.preventDefault(),
+        { capture: true },
+      );
+
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          const key = (event.key || '').toLowerCase();
+          const isWindowsDevtoolsShortcut =
+            event.ctrlKey && event.shiftKey && ['i', 'j', 'c'].includes(key);
+          const isMacDevtoolsShortcut =
+            event.metaKey && event.altKey && ['i', 'j', 'c'].includes(key);
+          const isDevtoolsShortcut =
+            event.key === 'F12' ||
+            isWindowsDevtoolsShortcut ||
+            isMacDevtoolsShortcut ||
+            ((event.ctrlKey || event.metaKey) && key === 'u') ||
+            ((event.ctrlKey || event.metaKey) && key === 's');
+
+          if (isDevtoolsShortcut) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        },
+        { capture: true },
+      );
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+      ),
+    );
+  }
+}
+
+class _TopNav extends StatelessWidget {
+  const _TopNav({
+    required this.userName,
+    required this.isAuthenticated,
+    required this.onLoginPressed,
+  });
+
+  final String? userName;
+  final bool isAuthenticated;
+  final VoidCallback onLoginPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0x40150D09),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0x1AF5EDE0)),
+      ),
+      child: Row(
+        children: [
+          const _BrandLogo(),
+          const Spacer(),
+          if (MediaQuery.of(context).size.width > 900) ...[
+            const _NavLink(label: 'Menu'),
+            const SizedBox(width: 16),
+            const _NavLink(label: 'Order'),
+            const SizedBox(width: 16),
+            const _NavLink(label: 'Gallery'),
+            const SizedBox(width: 16),
+            const _NavLink(label: 'Our Story'),
+            const SizedBox(width: 16),
+            const _NavLink(label: 'Experience'),
+            const SizedBox(width: 24),
+          ],
+          if (userName != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Text(
+                userName!,
+                style: const TextStyle(color: Color(0xCCF5EDE0)),
+              ),
+            ),
+          TextButton(
+            onPressed: onLoginPressed,
+            child: Text(isAuthenticated ? 'Account' : 'Login'),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: onLoginPressed,
+            child: Text(isAuthenticated ? 'Open App' : 'Order Now'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandLogo extends StatelessWidget {
+  const _BrandLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.asset(
+            'assets/images/valcologo.png',
+            width: 44,
+            height: 44,
+            fit: BoxFit.cover,
+          ),
+        ),
+        const SizedBox(width: 12),
+        RichText(
+          text: const TextSpan(
+            style: TextStyle(
+              color: Color(0xFFF5EDE0),
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+            children: [
+              TextSpan(text: 'Valco'),
+              TextSpan(
+                text: 'Cafe',
+                style: TextStyle(
+                  color: Color(0xFFD4A04A),
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NavLink extends StatelessWidget {
+  const _NavLink({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(
+        color: Color(0xD9F5EDE0),
+        fontSize: 12,
+        letterSpacing: 2.2,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+}
+
+class _HeroSection extends StatelessWidget {
+  const _HeroSection({
+    required this.isAuthenticated,
+    required this.onPrimaryAction,
+  });
+
+  final bool isAuthenticated;
+  final VoidCallback onPrimaryAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 860),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(color: const Color(0x1AF5EDE0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: buildHeroVideoBackground(src: 'videos/valcorecord.mp4'),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    const Color(0xCC0D0805),
+                    const Color(0x9A0D0805),
+                    const Color(0xE60D0805),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Positioned(
+            top: 60,
+            left: 60,
+            child: _Glow(size: 260, color: Color(0x18C07A3A)),
+          ),
+          const Positioned(
+            top: 80,
+            right: 120,
+            child: _Glow(size: 220, color: Color(0x10F5EDE0)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(36, 52, 36, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1220),
+                child: _HeroCopy(
+                  isAuthenticated: isAuthenticated,
+                  onPrimaryAction: onPrimaryAction,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroCopy extends StatelessWidget {
+  const _HeroCopy({
+    required this.isAuthenticated,
+    required this.onPrimaryAction,
+  });
+
+  final bool isAuthenticated;
+  final VoidCallback onPrimaryAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.of(context).size.width > 1000;
+    final titleSize = wide ? 104.0 : 68.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text(
+          'EST. 2025 · VALENCIA CITY',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xCCF5EDE0),
+            fontSize: 11,
+            letterSpacing: 4,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 18),
+        RichText(
+          textAlign: TextAlign.center,
+          text: TextSpan(
+            style: TextStyle(
+              color: const Color(0xFFF5EDE0),
+              fontSize: titleSize,
+              height: 0.88,
+              fontWeight: FontWeight.w400,
+            ),
+            children: const [
+              TextSpan(text: 'Where Every Sip\n'),
+              TextSpan(
+                text: 'Tells a Story',
+                style: TextStyle(
+                  color: Color(0xFFD4A04A),
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 860),
+          child: Text(
+            'Cinematic coffee moments, artisan comfort food, and warm hospitality in the heart of the city.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xB3F5EDE0),
+              fontSize: 17,
+              height: 1.85,
+            ),
+          ),
+        ),
+        const SizedBox(height: 28),
+        Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          alignment: WrapAlignment.center,
+          children: [
+            FilledButton(
+              onPressed: onPrimaryAction,
+              child: const Text('Explore Menu'),
+            ),
+            OutlinedButton(
+              onPressed: onPrimaryAction,
+              child: const Text('Order Online'),
+            ),
+          ],
+        ),
+        if (!isAuthenticated) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            alignment: WrapAlignment.center,
+            children: [
+              OutlinedButton(
+                onPressed: onPrimaryAction,
+                child: const Text('Login'),
+              ),
+              FilledButton(
+                onPressed: onPrimaryAction,
+                child: const Text('Sign Up'),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MarqueeStrip extends StatelessWidget {
+  const _MarqueeStrip();
+
+  @override
