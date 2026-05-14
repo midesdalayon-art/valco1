@@ -3,6 +3,7 @@ class CashierDashboardData {
     required this.awaitingPaymentCount,
     required this.paidPreparingCount,
     required this.readyCount,
+    required this.readyForRiderCount,
     required this.completedTodayCount,
     required this.salesTodayTotal,
   });
@@ -10,6 +11,7 @@ class CashierDashboardData {
   final int awaitingPaymentCount;
   final int paidPreparingCount;
   final int readyCount;
+  final int readyForRiderCount;
   final int completedTodayCount;
   final double salesTodayTotal;
 
@@ -20,6 +22,8 @@ class CashierDashboardData {
       paidPreparingCount:
           int.tryParse(json['paid_preparing_count']?.toString() ?? '0') ?? 0,
       readyCount: int.tryParse(json['ready_count']?.toString() ?? '0') ?? 0,
+      readyForRiderCount:
+          int.tryParse(json['ready_for_rider_count']?.toString() ?? '0') ?? 0,
       completedTodayCount:
           int.tryParse(json['completed_today_count']?.toString() ?? '0') ?? 0,
       salesTodayTotal:

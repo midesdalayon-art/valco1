@@ -213,59 +213,64 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            DropdownButtonFormField<String>(
-                              initialValue: _orderType,
-                              decoration: const InputDecoration(
-                                labelText: 'Order Type',
+                            _labeledCartInput(
+                              label: 'Order Type',
+                              child: DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                initialValue: _orderType,
+                                decoration: const InputDecoration(),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'pickup',
+                                    child: Text('Pickup'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'delivery',
+                                    child: Text('Delivery'),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _orderType = value);
+                                  }
+                                },
                               ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'pickup',
-                                  child: Text('Pickup'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'delivery',
-                                  child: Text('Delivery'),
-                                ),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _orderType = value);
-                                }
-                              },
                             ),
                             if (_orderType == 'delivery') ...[
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _deliveryAddressController,
-                                minLines: 2,
-                                maxLines: 3,
-                                decoration: const InputDecoration(
-                                  labelText: 'Delivery Address',
+                              _labeledCartInput(
+                                label: 'Delivery Address',
+                                child: TextField(
+                                  controller: _deliveryAddressController,
+                                  minLines: 2,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Street, barangay, city',
+                                  ),
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: _paymentMethod,
-                              decoration: const InputDecoration(
-                                labelText: 'Payment Method',
+                            _labeledCartInput(
+                              label: 'Payment Method',
+                              child: DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                initialValue: _paymentMethod,
+                                decoration: const InputDecoration(),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'e_wallet',
+                                    child: Text('E-Wallet'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'cash',
+                                    child: Text('Cash'),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _paymentMethod = value);
+                                  }
+                                },
                               ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'e_wallet',
-                                  child: Text('E-Wallet'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'cash',
-                                  child: Text('Cash'),
-                                ),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _paymentMethod = value);
-                                }
-                              },
                             ),
                             const SizedBox(height: 16),
                             Row(
@@ -449,6 +454,26 @@ class _CartImageFallback extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _labeledCartInput({required String label, required Widget child}) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFFF5EDE0),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        child,
+      ],
+    ),
+  );
 }
 
 String _message(Object error) =>

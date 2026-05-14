@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Valco Cafe Address Autocomplete</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="page-shell">
+    <section class="address-card">
+      <p class="eyebrow">Valco Cafe Delivery</p>
+      <h1>Customer Address</h1>
+
+      <form id="addressForm" novalidate>
+        <label for="barangayInput">Barangay</label>
+        <div class="combo">
+          <input
+            id="barangayInput"
+            name="barangay"
+            type="text"
+            autocomplete="off"
+            placeholder="Type or select barangay"
+            aria-controls="barangaySuggestions"
+            aria-expanded="false"
+          >
+          <div id="barangaySuggestions" class="dropdown" hidden></div>
+        </div>
+
+        <label for="purokSelect">Purok</label>
+        <select id="purokSelect" name="purok" disabled>
+          <option value="">Select barangay first</option>
+        </select>
+
+        <label for="streetInput">Street or landmark</label>
+        <input
+          id="streetInput"
+          name="street"
+          type="text"
+          autocomplete="off"
+          placeholder="Optional street, landmark, or note"
+        >
+
+        <label for="addressInput">Full address</label>
+        <div class="combo">
+          <input
+            id="addressInput"
+            name="address"
+            type="text"
+            autocomplete="off"
+            placeholder="Purok, Barangay, Valencia City, Bukidnon"
+            aria-controls="addressSuggestions"
+            aria-expanded="false"
+          >
+          <div id="addressSuggestions" class="dropdown" hidden></div>
+        </div>
+
+        <p id="message" class="message" role="status"></p>
+
+        <button type="submit">Validate Address</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

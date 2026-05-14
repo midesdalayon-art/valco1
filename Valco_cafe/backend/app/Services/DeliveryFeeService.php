@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\DeliveryFeeException;
+use App\Support\ValenciaAddressCatalog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -52,6 +53,10 @@ class DeliveryFeeService
 
     private function geocodeDeliveryAddress(string $deliveryAddress): array
     {
+        if (! ValenciaAddressCatalog::isAllowedAddress($deliveryAddress)) {
+            throw new DeliveryFeeException(ValenciaAddressCatalog::INVALID_MESSAGE);
+        }
+
         $queries = $this->candidateQueries($deliveryAddress);
 
         foreach ($queries as $query) {
@@ -99,7 +104,7 @@ class DeliveryFeeService
         }
 
         throw new DeliveryFeeException(
-            'Delivery is only available within Valencia City. Please enter a more specific address inside Valencia City, Bukidnon.'
+            ValenciaAddressCatalog::INVALID_MESSAGE
         );
     }
 

@@ -243,6 +243,7 @@ class CashierController extends Controller
                 'queue_number' => $this->nextQueueNumber(),
                 'user_id' => null,
                 'handled_by_user_id' => $user?->id,
+                'cashier_id' => $user?->id,
                 'source' => Order::SOURCE_CASHIER,
                 'order_type' => $validated['order_type'] ?? Order::ORDER_TYPE_DINE_IN,
                 'customer_name' => $validated['customer_name']
@@ -301,6 +302,16 @@ class CashierController extends Controller
                     'paid_at' => $isPaid ? now() : null,
                 ]);
             }
+
+            $order->statusLogs()->create([
+                'from_status' => null,
+                'to_status' => $order->status,
+                'changed_by' => $user?->id,
+                'role' => 'cashier',
+                'remarks' => $isPaid
+                    ? 'Cashier created and paid POS order.'
+                    : 'Cashier created POS order awaiting payment.',
+            ]);
 
             StaffLog::query()->create([
                 'user_id' => $user->id,
@@ -436,9 +447,13 @@ class CashierController extends Controller
             'user.role',
             'rider.role',
             'handledBy.role',
+            'cashier.role',
+            'barista.role',
+            'deliveryRider.role',
             'lockedBy.role',
             'items.menuItem',
             'payments',
+            'statusLogs.changedBy.role',
         ];
     }
 

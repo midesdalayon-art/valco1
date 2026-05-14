@@ -87,7 +87,7 @@ class BaristaFlowTest extends TestCase
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
-            'status' => Order::STATUS_READY_FOR_HANDOFF,
+            'status' => Order::STATUS_READY,
         ]);
     }
 
@@ -151,7 +151,7 @@ class BaristaFlowTest extends TestCase
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
-            'status' => Order::STATUS_READY_FOR_HANDOFF,
+            'status' => Order::STATUS_READY,
         ]);
 
         Sanctum::actingAs($cashier);

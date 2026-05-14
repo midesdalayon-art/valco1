@@ -38,7 +38,7 @@ class DeliveryFeeCalculationTest extends TestCase
         Http::fake([
             'nominatim.openstreetmap.org/search*' => Http::response([
                 [
-                    'display_name' => 'Customer Street, Valencia City, Bukidnon, Philippines',
+                    'display_name' => 'Purok 5, Poblacion, Valencia City, Bukidnon, Philippines',
                     'lat' => 7.915731116059187,
                     'lon' => 125.091239,
                     'address' => [
@@ -54,7 +54,7 @@ class DeliveryFeeCalculationTest extends TestCase
 
         $response = $this->postJson('/api/checkout', [
             'order_type' => Order::ORDER_TYPE_DELIVERY,
-            'delivery_address' => 'Customer Street, Valencia City, Bukidnon, Philippines',
+            'delivery_address' => 'Purok 5, Poblacion, Valencia City, Bukidnon',
             'payment_method' => 'cash',
             'items' => [
                 [
@@ -120,7 +120,7 @@ class DeliveryFeeCalculationTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonPath('message', 'Delivery is only available within Valencia City. Please enter a more specific address inside Valencia City, Bukidnon.');
+            ->assertJsonPath('message', 'Please select an address within Valencia City, Bukidnon only.');
     }
 
     private function createCustomer(): User

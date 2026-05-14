@@ -5,6 +5,8 @@ import { api } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import GoogleMapEmbed from '../components/GoogleMapEmbed';
+import ValenciaAddressInput from '../components/ValenciaAddressInput';
+import { VALENCIA_ADDRESS_ERROR, isAllowedValenciaAddress } from '../data/valenciaAddresses';
 
 const formatCurrency = (value) =>
   `PHP ${Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
@@ -20,6 +22,8 @@ export default function CheckoutScreen({ navigation, route }) {
   const [placing, setPlacing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('gcash');
   const [paymentReference, setPaymentReference] = useState('');
+  const profileAddress = [user?.address_line, user?.address_city || 'Valencia City'].filter(Boolean).join(', ');
+  const [deliveryAddress, setDeliveryAddress] = useState(profileAddress);
   const [error, setError] = useState('');
 
   const subtotal = useMemo(
@@ -28,7 +32,6 @@ export default function CheckoutScreen({ navigation, route }) {
   );
   const deliveryFee = 0;
   const grandTotal = subtotal + deliveryFee + tip;
-  const deliveryAddress = [user?.address_line, user?.address_city || 'Valencia City'].filter(Boolean).join(', ');
 
   const openDeliveryAddressOnMap = async () => {
     if (!deliveryAddress) {
@@ -51,8 +54,21 @@ export default function CheckoutScreen({ navigation, route }) {
     }
   }, [route?.params?.paymentMethod]);
 
+  useEffect(() => {
+    setDeliveryAddress((currentAddress) => currentAddress || profileAddress);
+  }, [profileAddress]);
+
   const placeOrder = async () => {
     if (!items.length || placing) return;
+    const cleanDeliveryAddress = deliveryAddress.trim();
+    if (!cleanDeliveryAddress) {
+      setError('Delivery address is required.');
+      return;
+    }
+    if (!isAllowedValenciaAddress(cleanDeliveryAddress)) {
+      setError(VALENCIA_ADDRESS_ERROR);
+      return;
+    }
     if (paymentMethod === 'gcash' && !paymentReference.trim()) {
       setError('GCash reference number is required.');
       return;
@@ -63,7 +79,7 @@ export default function CheckoutScreen({ navigation, route }) {
       const isGcash = paymentMethod === 'gcash';
       const payload = {
         order_channel: user ? 'registered_customer' : 'guest_kiosk',
-        delivery_address: deliveryAddress || null,
+        delivery_address: cleanDeliveryAddress,
         instructions: instruction.trim() || null,
         contactless,
         tip_amount: tip,
@@ -161,13 +177,21 @@ export default function CheckoutScreen({ navigation, route }) {
             </View>
           </Pressable>
 
+          <ValenciaAddressInput
+            value={deliveryAddress}
+            onChangeText={setDeliveryAddress}
+            label="Choose Delivery Address"
+            placeholder="Select or type a Valencia City address"
+            error={deliveryAddress.trim() && !isAllowedValenciaAddress(deliveryAddress) ? VALENCIA_ADDRESS_ERROR : ''}
+          />
+
           <View style={styles.addressBlock}>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{(user?.location_type || 'home').toUpperCase()}</Text>
             </View>
             <Text style={styles.cardTitle}>{user?.name || 'Customer'}</Text>
             <Text style={styles.cardSub}>{user?.address_city || 'Valencia City'}</Text>
-            <Text style={styles.cardSub}>{user?.address_line || 'Complete your profile address.'}</Text>
+            <Text style={styles.cardSub}>{deliveryAddress || 'Complete your profile address.'}</Text>
           </View>
 
           <Pressable style={styles.rowButton}>

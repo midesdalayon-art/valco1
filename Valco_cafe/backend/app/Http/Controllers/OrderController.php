@@ -11,11 +11,13 @@ use App\Http\Requests\Order\UpdateDeliveryStatusRequest;
 use App\Http\Requests\Order\UpdateOrderStatusRequest;
 use App\Http\Requests\Order\VerifyOrderPaymentRequest;
 use App\Models\MenuItem;
+use App\Models\CustomerNotification;
 use App\Models\Delivery;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\StaffLog;
 use App\Services\DeliveryFeeService;
+use App\Support\OrderWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -26,23 +28,28 @@ class OrderController extends Controller
     use ExecutesDatabaseTransactions;
 
     private const TRANSITIONS = [
-        Order::STATUS_PENDING => [Order::STATUS_PAID],
-        Order::STATUS_PAID => [Order::STATUS_PREPARING],
+        Order::STATUS_PENDING => [Order::STATUS_PAID, Order::STATUS_CANCELLED],
+        Order::STATUS_PAID => [Order::STATUS_PREPARING, Order::STATUS_CANCELLED],
         Order::STATUS_PREPARING => [
             Order::STATUS_READY_FOR_HANDOFF,
             Order::STATUS_READY_FOR_RIDER,
+            Order::STATUS_READY,
+            Order::STATUS_CANCELLED,
         ],
-        Order::STATUS_READY_FOR_RIDER => [Order::STATUS_OUT_FOR_DELIVERY],
-        Order::STATUS_RIDER_READY => [Order::STATUS_OUT_FOR_DELIVERY],
-        Order::STATUS_READY_FOR_HANDOFF => [Order::STATUS_READY_FOR_RIDER, Order::STATUS_COMPLETED],
+        Order::STATUS_READY_FOR_RIDER => [Order::STATUS_OUT_FOR_DELIVERY, Order::STATUS_CANCELLED],
+        Order::STATUS_RIDER_READY => [Order::STATUS_OUT_FOR_DELIVERY, Order::STATUS_CANCELLED],
+        Order::STATUS_READY_FOR_HANDOFF => [Order::STATUS_READY_FOR_RIDER, Order::STATUS_COMPLETED, Order::STATUS_CANCELLED],
         Order::STATUS_READY => [
+            Order::STATUS_READY_FOR_HANDOFF,
             Order::STATUS_READY_FOR_RIDER,
             Order::STATUS_OUT_FOR_DELIVERY,
             Order::STATUS_COMPLETED,
+            Order::STATUS_CANCELLED,
         ],
-        Order::STATUS_OUT_FOR_DELIVERY => [Order::STATUS_COMPLETED],
+        Order::STATUS_OUT_FOR_DELIVERY => [Order::STATUS_COMPLETED, Order::STATUS_CANCELLED],
         Order::STATUS_DELIVERED => [],
         Order::STATUS_COMPLETED => [],
+        Order::STATUS_CANCELLED => [],
     ];
 
     public function store(StoreOrderRequest $request, DeliveryFeeService $deliveryFeeService)
@@ -125,10 +132,19 @@ class OrderController extends Controller
 
             $order->items()->createMany($itemsPayload);
 
+            $order->statusLogs()->create([
+                'from_status' => null,
+                'to_status' => $order->status,
+                'changed_by' => $request->user()?->id,
+                'role' => $this->workflowRoleForUser($request->user()),
+                'remarks' => 'Customer order created.',
+            ]);
+
             if (isset($validated['payment'])) {
                 $paymentData = $validated['payment'];
                 $paymentStatus = $paymentData['status'] ?? Payment::STATUS_PAID;
                 $isPaid = $paymentStatus === Payment::STATUS_PAID;
+                $previousStatus = $order->status;
 
                 $order->payments()->create([
                     'method' => $paymentData['method'],
@@ -142,6 +158,16 @@ class OrderController extends Controller
                     'status' => $isPaid ? Order::STATUS_PAID : Order::STATUS_PENDING,
                     'payment_status' => $paymentStatus,
                 ]);
+
+                if ($previousStatus !== $order->status) {
+                    $order->statusLogs()->create([
+                        'from_status' => $previousStatus,
+                        'to_status' => $order->status,
+                        'changed_by' => $request->user()?->id,
+                        'role' => $this->workflowRoleForUser($request->user()),
+                        'remarks' => 'Payment submitted with customer order.',
+                    ]);
+                }
             }
 
             return $order->fresh($this->orderRelations());
@@ -209,16 +235,18 @@ class OrderController extends Controller
                 ], Response::HTTP_CONFLICT));
             }
 
+            $this->assertRoleCanMoveOrder($user, $newStatus);
+
             if ($this->isCashierUser($user) && $this->isLockedByAnotherCashier($lockedOrder, $user?->id)) {
                 abort($this->cashierLockConflictResponse($lockedOrder));
             }
 
-            if ($currentStatus === Order::STATUS_PREPARING) {
+            if ($currentStatus === Order::STATUS_PREPARING && $newStatus !== Order::STATUS_CANCELLED) {
                 $expectedReadyStatus = $lockedOrder->isDeliveryOrder()
                     ? Order::STATUS_READY_FOR_RIDER
                     : Order::STATUS_READY_FOR_HANDOFF;
 
-                if ($newStatus !== $expectedReadyStatus) {
+                if (! in_array($newStatus, [$expectedReadyStatus, Order::STATUS_READY], true)) {
                     abort(response()->json([
                         'message' => $lockedOrder->isDeliveryOrder()
                             ? 'Delivery orders must move from preparing to ready for rider.'
@@ -288,6 +316,7 @@ class OrderController extends Controller
             if ($newStatus === Order::STATUS_PAID) {
                 $payload['payment_status'] = Order::PAYMENT_STATUS_PAID;
                 $payload['handled_by_user_id'] = $user?->id;
+                $payload['cashier_id'] = $user?->id;
                 $payload['locked_by'] = null;
                 $payload['locked_at'] = null;
 
@@ -300,6 +329,7 @@ class OrderController extends Controller
             }
 
             if ($newStatus === Order::STATUS_PREPARING) {
+                $payload['barista_id'] = $user?->id;
                 $payload['preparation_started_at'] = $lockedOrder->preparation_started_at ?? now();
                 $payload['prepared_at'] = null;
             }
@@ -311,12 +341,26 @@ class OrderController extends Controller
                 Order::STATUS_READY,
             ], true)) {
                 $payload['preparation_started_at'] = $lockedOrder->preparation_started_at ?? now();
-                $payload['prepared_at'] = now();
+                $payload['prepared_at'] = $lockedOrder->prepared_at ?? now();
+            }
+
+            if ($newStatus === Order::STATUS_READY_FOR_HANDOFF && $this->isCashierUser($user)) {
+                $payload['handled_by_user_id'] = $user?->id;
+                $payload['cashier_id'] = $user?->id;
+                $payload['locked_by'] = null;
+                $payload['locked_at'] = null;
             }
 
             if ($newStatus === Order::STATUS_COMPLETED) {
                 $payload['completed_at'] = now();
                 $payload['handled_by_user_id'] = $user?->id;
+                $payload['cashier_id'] = $user?->id;
+                $payload['locked_by'] = null;
+                $payload['locked_at'] = null;
+            }
+
+            if ($newStatus === Order::STATUS_CANCELLED) {
+                $payload['cancelled_at'] = now();
                 $payload['locked_by'] = null;
                 $payload['locked_at'] = null;
             }
@@ -334,6 +378,24 @@ class OrderController extends Controller
             }
 
             $lockedOrder->update($payload);
+
+            $lockedOrder->statusLogs()->create([
+                'from_status' => $currentStatus,
+                'to_status' => $newStatus,
+                'changed_by' => $user?->id,
+                'role' => $this->workflowRoleForUser($user),
+                'remarks' => 'Order status updated through role workflow.',
+            ]);
+
+            if ($newStatus === Order::STATUS_READY_FOR_HANDOFF && $lockedOrder->user_id !== null) {
+                CustomerNotification::query()->create([
+                    'user_id' => $lockedOrder->user_id,
+                    'type' => 'order_ready_for_pickup',
+                    'title' => 'Order ready for pickup',
+                    'message' => sprintf('Order %s is ready for pickup.', $lockedOrder->order_number),
+                    'is_read' => false,
+                ]);
+            }
 
             if (in_array($newStatus, [Order::STATUS_READY_FOR_RIDER, Order::STATUS_RIDER_READY], true)) {
                 $lockedOrder->delivery()->updateOrCreate(
@@ -435,8 +497,17 @@ class OrderController extends Controller
                 'status' => Order::STATUS_PAID,
                 'payment_status' => Order::PAYMENT_STATUS_PAID,
                 'handled_by_user_id' => $user?->id,
+                'cashier_id' => $user?->id,
                 'locked_by' => null,
                 'locked_at' => null,
+            ]);
+
+            $lockedOrder->statusLogs()->create([
+                'from_status' => Order::STATUS_PENDING,
+                'to_status' => Order::STATUS_PAID,
+                'changed_by' => $user?->id,
+                'role' => OrderWorkflow::ROLE_CASHIER,
+                'remarks' => 'Cashier verified payment.',
             ]);
 
             StaffLog::create([
@@ -487,6 +558,7 @@ class OrderController extends Controller
 
             $order->update([
                 'rider_id' => $user->id,
+                'delivery_rider_id' => $user->id,
                 'delivery_status' => Order::DELIVERY_STATUS_ACCEPTED,
                 'rider_accepted_at' => now(),
             ]);
@@ -499,6 +571,7 @@ class OrderController extends Controller
 
             $order->update([
                 'rider_id' => null,
+                'delivery_rider_id' => null,
                 'delivery_status' => null,
                 'rider_accepted_at' => null,
                 'picked_up_at' => null,
@@ -512,6 +585,7 @@ class OrderController extends Controller
 
             $order->update([
                 'delivery_status' => Order::DELIVERY_STATUS_PICKED_UP,
+                'delivery_rider_id' => $user->id,
                 'picked_up_at' => now(),
                 'status' => Order::STATUS_OUT_FOR_DELIVERY,
             ]);
@@ -524,6 +598,7 @@ class OrderController extends Controller
 
             $order->update([
                 'delivery_status' => Order::DELIVERY_STATUS_DELIVERED,
+                'delivery_rider_id' => $user->id,
                 'delivered_at' => now(),
                 'completed_at' => now(),
                 'status' => Order::STATUS_COMPLETED,
@@ -647,9 +722,13 @@ class OrderController extends Controller
             'user.role',
             'rider.role',
             'handledBy.role',
+            'cashier.role',
+            'barista.role',
+            'deliveryRider.role',
             'lockedBy.role',
             'items.menuItem',
             'payments',
+            'statusLogs.changedBy.role',
         ];
     }
 
@@ -691,6 +770,54 @@ class OrderController extends Controller
         return $user !== null && method_exists($user, 'hasRole') && $user->hasRole('cashier');
     }
 
+    private function workflowRoleForUser($user): string
+    {
+        if ($user === null || ! method_exists($user, 'hasRole')) {
+            return OrderWorkflow::ROLE_CUSTOMER;
+        }
+
+        return match (true) {
+            $user->hasRole('admin') => OrderWorkflow::ROLE_ADMIN,
+            $user->hasRole('cashier') => OrderWorkflow::ROLE_CASHIER,
+            $user->hasRole('barista') => OrderWorkflow::ROLE_BARISTA,
+            $user->hasRole('delivery_rider') => OrderWorkflow::ROLE_DELIVERY_RIDER,
+            default => OrderWorkflow::ROLE_CUSTOMER,
+        };
+    }
+
+    private function assertRoleCanMoveOrder($user, string $newStatus): void
+    {
+        if ($user === null || ! method_exists($user, 'hasRole')) {
+            abort(response()->json(['message' => 'Unauthorized.'], Response::HTTP_UNAUTHORIZED));
+        }
+
+        if ($user->hasRole('admin')) {
+            return;
+        }
+
+        $allowedStatuses = match (true) {
+            $user->hasRole('cashier') => [
+                Order::STATUS_PAID,
+                Order::STATUS_READY_FOR_HANDOFF,
+                Order::STATUS_READY_FOR_RIDER,
+                Order::STATUS_COMPLETED,
+            ],
+            $user->hasRole('barista') => [
+                Order::STATUS_PREPARING,
+                Order::STATUS_READY,
+                Order::STATUS_READY_FOR_HANDOFF,
+                Order::STATUS_READY_FOR_RIDER,
+            ],
+            default => [],
+        };
+
+        if (! in_array($newStatus, $allowedStatuses, true)) {
+            abort(response()->json([
+                'message' => 'This role is not allowed to apply the requested order status.',
+            ], Response::HTTP_FORBIDDEN));
+        }
+    }
+
     private function historyRelations(): array
     {
         $relations = [
@@ -698,6 +825,10 @@ class OrderController extends Controller
             'payments',
             'rider:id,name,phone,role_id',
             'rider.role',
+            'cashier:id,name,phone,role_id',
+            'barista:id,name,phone,role_id',
+            'deliveryRider:id,name,phone,role_id',
+            'statusLogs.changedBy.role',
         ];
 
         if (Schema::hasTable('delivery_trackings')) {
@@ -713,6 +844,10 @@ class OrderController extends Controller
             'items.menuItem',
             'payments',
             'rider:id,name,phone,role_id',
+            'cashier:id,name,phone,role_id',
+            'barista:id,name,phone,role_id',
+            'deliveryRider:id,name,phone,role_id',
+            'statusLogs.changedBy.role',
         ];
 
         if (Schema::hasTable('delivery_trackings')) {

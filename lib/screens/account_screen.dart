@@ -11,6 +11,7 @@ import '../models/menu_preview_item.dart';
 import '../services/receipt_printer.dart';
 import '../state/auth_controller.dart';
 import '../state/cart_controller.dart';
+import '../data/valencia_address_catalog.dart';
 import 'admin/admin_shell_screen.dart';
 import 'barista/barista_shell_screen.dart';
 import 'cart_screen.dart';
@@ -18,6 +19,7 @@ import 'cashier_shell_screen.dart';
 import 'delivery/delivery_shell_screen.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
+import '../widgets/valencia_address_autocomplete_field.dart';
 
 enum _AccountSection {
   overview('Overview', Icons.dashboard_outlined),
@@ -2264,47 +2266,57 @@ class _QuickOrderDialogState extends State<_QuickOrderDialog> {
               ],
             ),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _orderType,
-              decoration: const InputDecoration(labelText: 'Order Type'),
-              items: const [
-                DropdownMenuItem(value: 'pickup', child: Text('Pickup')),
-                DropdownMenuItem(value: 'delivery', child: Text('Delivery')),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _orderType = value);
-                }
-              },
+            _labeledInput(
+              label: 'Order Type',
+              labelColor: _lightFieldLabelColor,
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _orderType,
+                decoration: const InputDecoration(),
+                items: const [
+                  DropdownMenuItem(value: 'pickup', child: Text('Pickup')),
+                  DropdownMenuItem(value: 'delivery', child: Text('Delivery')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _orderType = value);
+                  }
+                },
+              ),
             ),
             if (_orderType == 'delivery') ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Delivery Address',
-                ),
-                items: widget.addresses
-                    .map(
-                      (address) => DropdownMenuItem<String>(
-                        value: address['full_address']?.toString() ?? '',
-                        child: Text(
-                          '${address['label'] ?? 'Address'}: ${address['full_address'] ?? ''}',
-                          overflow: TextOverflow.ellipsis,
+              _labeledInput(
+                label: 'Delivery Address',
+                labelColor: _lightFieldLabelColor,
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: _selectedAddress,
+                  decoration: const InputDecoration(),
+                  items: widget.addresses
+                      .map(
+                        (address) => DropdownMenuItem<String>(
+                          value: address['full_address']?.toString() ?? '',
+                          child: Text(
+                            '${address['label'] ?? 'Address'}: ${address['full_address'] ?? ''}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) => setState(() => _selectedAddress = value),
+                      )
+                      .toList(),
+                  onChanged: (value) =>
+                      setState(() => _selectedAddress = value),
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notesController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Order Notes',
-                hintText: 'Optional special instructions',
+            _labeledInput(
+              label: 'Order Notes',
+              labelColor: _lightFieldLabelColor,
+              child: TextField(
+                controller: _notesController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Optional special instructions',
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -2686,26 +2698,36 @@ class _FavoritesSectionState extends State<_FavoritesSection> {
               children: [
                 SizedBox(
                   width: 280,
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _menuItemId,
-                    decoration: const InputDecoration(labelText: 'Menu Item'),
-                    items: widget.menuItems
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _menuItemId = value),
+                  child: _labeledInput(
+                    label: 'Menu Item',
+                    child: DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      initialValue: _menuItemId,
+                      decoration: const InputDecoration(),
+                      items: widget.menuItems
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: item.id,
+                              child: Text(
+                                item.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(() => _menuItemId = value),
+                    ),
                   ),
                 ),
                 SizedBox(
                   width: 280,
-                  child: TextField(
-                    controller: _notesController,
-                    decoration: const InputDecoration(
-                      labelText: 'Customization Notes',
+                  child: _labeledInput(
+                    label: 'Customization Notes',
+                    child: TextField(
+                      controller: _notesController,
+                      decoration: const InputDecoration(
+                        hintText: 'Optional notes',
+                      ),
                     ),
                   ),
                 ),
@@ -2907,26 +2929,63 @@ class _AddressDialogState extends State<_AddressDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final dialogWidth = MediaQuery.sizeOf(context).width < 560
+        ? MediaQuery.sizeOf(context).width - 48
+        : 520.0;
+
     return AlertDialog(
       title: Text(widget.address == null ? 'Add Address' : 'Edit Address'),
       content: SizedBox(
-        width: 460,
+        width: dialogWidth,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _dialogField(_label, 'Label', required: true),
-                _dialogField(_name, 'Contact Name', required: true),
-                _dialogField(_phone, 'Contact Phone', required: true),
                 _dialogField(
-                  _address,
-                  'Full Address',
+                  _label,
+                  'Label',
                   required: true,
-                  maxLines: 3,
+                  labelColor: _lightFieldLabelColor,
                 ),
-                _dialogField(_notes, 'Delivery Notes', maxLines: 2),
+                _dialogField(
+                  _name,
+                  'Contact Name',
+                  required: true,
+                  labelColor: _lightFieldLabelColor,
+                ),
+                _dialogField(
+                  _phone,
+                  'Contact Phone',
+                  required: true,
+                  labelColor: _lightFieldLabelColor,
+                ),
+                _labeledInput(
+                  label: 'Full Address',
+                  labelColor: _lightFieldLabelColor,
+                  child: ValenciaAddressAutocompleteField(
+                    controller: _address,
+                    labelText: '',
+                    hintText: 'Street, barangay, city',
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      if (text.isEmpty) {
+                        return 'Required';
+                      }
+                      if (!isAllowedValenciaAddress(text)) {
+                        return valenciaAddressError;
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                _dialogField(
+                  _notes,
+                  'Delivery Notes',
+                  maxLines: 2,
+                  labelColor: _lightFieldLabelColor,
+                ),
                 SwitchListTile(
                   value: _isDefault,
                   onChanged: (value) => setState(() => _isDefault = value),
@@ -3118,11 +3177,17 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 ),
             ],
           ),
-          TextField(
-            controller: _comment,
-            minLines: 3,
-            maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Comment'),
+          _labeledInput(
+            label: 'Comment',
+            labelColor: _lightFieldLabelColor,
+            child: TextField(
+              controller: _comment,
+              minLines: 3,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText: 'Write your review',
+              ),
+            ),
           ),
         ],
       ),
@@ -3315,38 +3380,39 @@ class _ProfileSecuritySectionState extends State<_ProfileSecuritySection> {
             child: _SoftPanel(
               child: Column(
                 children: [
-                  TextFormField(
-                    controller: _currentPassword,
-                    obscureText: !_showPasswords,
-                    decoration: const InputDecoration(
-                      labelText: 'Current Password',
+                  _labeledInput(
+                    label: 'Current Password',
+                    child: TextFormField(
+                      controller: _currentPassword,
+                      obscureText: !_showPasswords,
+                      decoration: const InputDecoration(),
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required.' : null,
                     ),
-                    validator: (value) =>
-                        value == null || value.isEmpty ? 'Required.' : null,
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _newPassword,
-                    obscureText: !_showPasswords,
-                    decoration: const InputDecoration(
-                      labelText: 'New Password',
+                  _labeledInput(
+                    label: 'New Password',
+                    child: TextFormField(
+                      controller: _newPassword,
+                      obscureText: !_showPasswords,
+                      decoration: const InputDecoration(),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'Required.';
+                        if (value.length < 8) return 'Minimum 8 characters.';
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Required.';
-                      if (value.length < 8) return 'Minimum 8 characters.';
-                      return null;
-                    },
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _confirmPassword,
-                    obscureText: !_showPasswords,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm New Password',
+                  _labeledInput(
+                    label: 'Confirm New Password',
+                    child: TextFormField(
+                      controller: _confirmPassword,
+                      obscureText: !_showPasswords,
+                      decoration: const InputDecoration(),
+                      validator: (value) => value != _newPassword.text
+                          ? 'Passwords do not match.'
+                          : null,
                     ),
-                    validator: (value) => value != _newPassword.text
-                        ? 'Passwords do not match.'
-                        : null,
                   ),
                   SwitchListTile(
                     value: _showPasswords,
@@ -3402,7 +3468,6 @@ class _SettingsSectionState extends State<_SettingsSection> {
   late String _payment;
   late final TextEditingController _paymentLabel;
   late String _language;
-  late String _theme;
 
   @override
   void initState() {
@@ -3423,7 +3488,6 @@ class _SettingsSectionState extends State<_SettingsSection> {
       text: widget.preferences['payment_label']?.toString() ?? '',
     );
     _language = widget.preferences['language']?.toString() ?? 'en';
-    _theme = widget.preferences['theme']?.toString() ?? 'system';
   }
 
   @override
@@ -3461,9 +3525,10 @@ class _SettingsSectionState extends State<_SettingsSection> {
     return _SectionCard(
       title: 'Settings / Preferences',
       subtitle:
-          'Tune contact, marketing, fulfillment, payment, and display preferences.',
+          'Tune contact, marketing, fulfillment, and payment preferences.',
       child: _SoftPanel(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _dropdown('Preferred Contact', _contact, [
               'email',
@@ -3480,23 +3545,21 @@ class _SettingsSectionState extends State<_SettingsSection> {
               'cash',
               'e_wallet',
             ], (v) => setState(() => _payment = v)),
-            TextField(
-              controller: _paymentLabel,
-              decoration: const InputDecoration(
-                labelText: 'Payment Preference Label',
-                helperText:
-                    'Label only. Use this to name Cash or PayMongo E-wallet.',
+            _settingsField(
+              label: 'Payment Preference Label',
+              child: TextField(
+                controller: _paymentLabel,
+                decoration: const InputDecoration(
+                  hintText: 'Cash or PayMongo E-wallet',
+                  helperText:
+                      'Label only. Use this to name Cash or PayMongo E-wallet.',
+                ),
               ),
             ),
             _dropdown('Language', _language, [
               'en',
               'fil',
             ], (v) => setState(() => _language = v)),
-            _dropdown('Theme', _theme, [
-              'system',
-              'light',
-              'dark',
-            ], (v) => setState(() => _theme = v)),
             SwitchListTile(
               value: _marketing,
               onChanged: (value) => setState(() => _marketing = value),
@@ -3514,7 +3577,7 @@ class _SettingsSectionState extends State<_SettingsSection> {
                       ? null
                       : _paymentLabel.text.trim(),
                   'language': _language,
-                  'theme': _theme,
+                  'theme': 'light',
                 }),
                 child: const Text('Save Preferences'),
               ),
@@ -3531,11 +3594,12 @@ class _SettingsSectionState extends State<_SettingsSection> {
     List<String> options,
     ValueChanged<String> onChanged,
   ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    return _settingsField(
+      label: label,
       child: DropdownButtonFormField<String>(
+        isExpanded: true,
         initialValue: value,
-        decoration: InputDecoration(labelText: label),
+        decoration: const InputDecoration(),
         items: options
             .map(
               (option) => DropdownMenuItem(
@@ -3547,6 +3611,26 @@ class _SettingsSectionState extends State<_SettingsSection> {
         onChanged: (value) {
           if (value != null) onChanged(value);
         },
+      ),
+    );
+  }
+
+  Widget _settingsField({required String label, required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFF5EDE0),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          child,
+        ],
       ),
     );
   }
@@ -3909,19 +3993,45 @@ class _AccountFailure extends StatelessWidget {
   }
 }
 
+const _darkFieldLabelColor = Color(0xFFF5EDE0);
+const _lightFieldLabelColor = Color(0xFF3A2618);
+
+Widget _labeledInput({
+  required String label,
+  required Widget child,
+  Color labelColor = _darkFieldLabelColor,
+}) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(color: labelColor, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        child,
+      ],
+    ),
+  );
+}
+
 Widget _dialogField(
   TextEditingController controller,
   String label, {
   bool required = false,
   bool email = false,
   int maxLines = 1,
+  Color labelColor = _darkFieldLabelColor,
 }) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+  return _labeledInput(
+    label: label,
+    labelColor: labelColor,
     child: TextFormField(
       controller: controller,
       maxLines: maxLines,
-      decoration: InputDecoration(labelText: label),
+      decoration: const InputDecoration(),
       validator: (value) {
         final text = value?.trim() ?? '';
         if (required && text.isEmpty) return '$label is required.';

@@ -10,9 +10,12 @@ class Order extends Model
     use HasFactory;
 
     public const STATUS_PENDING = 'pending_payment';
+    public const STATUS_WAITING_PAYMENT = self::STATUS_PENDING;
     public const STATUS_PAID = 'paid';
     public const STATUS_PREPARING = 'preparing';
+    public const STATUS_IN_PREPARATION = self::STATUS_PREPARING;
     public const STATUS_READY_FOR_HANDOFF = 'ready_for_handoff';
+    public const STATUS_READY_FOR_PICKUP = self::STATUS_READY_FOR_HANDOFF;
     public const STATUS_READY_FOR_RIDER = 'ready_for_rider';
     public const STATUS_RIDER_READY = 'rider_ready';
     public const STATUS_READY = 'ready';
@@ -125,12 +128,53 @@ class Order extends Model
         self::PREPARATION_STATUS_READY,
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (self $order): void {
+            if (
+                ! $order->wasChanged('status')
+                && ! $order->wasChanged('payment_status')
+            ) {
+                return;
+            }
+
+            if (
+                $order->status !== self::STATUS_PAID
+                && $order->payment_status !== self::PAYMENT_STATUS_PAID
+            ) {
+                return;
+            }
+
+            if ($order->user_id === null) {
+                return;
+            }
+
+            LoyaltyTransaction::query()->firstOrCreate(
+                [
+                    'order_id' => $order->id,
+                    'type' => 'order_payment_reward',
+                ],
+                [
+                    'user_id' => $order->user_id,
+                    'points' => 1,
+                    'description' => sprintf(
+                        'Earned 1 loyalty point for paid order %s.',
+                        $order->order_number
+                    ),
+                ],
+            );
+        });
+    }
+
     protected $fillable = [
         'order_number',
         'queue_number',
         'user_id',
         'rider_id',
         'handled_by_user_id',
+        'cashier_id',
+        'barista_id',
+        'delivery_rider_id',
         'locked_by',
         'source',
         'order_type',
@@ -211,9 +255,24 @@ class Order extends Model
         return $this->belongsTo(User::class, 'rider_id');
     }
 
+    public function deliveryRider()
+    {
+        return $this->belongsTo(User::class, 'delivery_rider_id');
+    }
+
     public function handledBy()
     {
         return $this->belongsTo(User::class, 'handled_by_user_id');
+    }
+
+    public function cashier()
+    {
+        return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function barista()
+    {
+        return $this->belongsTo(User::class, 'barista_id');
     }
 
     public function lockedBy()

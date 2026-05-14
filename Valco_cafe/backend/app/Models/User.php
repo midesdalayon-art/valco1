@@ -18,6 +18,7 @@ class User extends Authenticatable
         'email',
         'email_verified_at',
         'phone',
+        'location_type',
         'address_line',
         'address_city',
         'schedule',

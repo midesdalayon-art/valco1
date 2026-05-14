@@ -25,6 +25,12 @@ class ApiConfig {
     'VALCO_USE_USB_REVERSE',
     defaultValue: false,
   );
+  static const String geoapifyApiKey = String.fromEnvironment(
+    'GEOAPIFY_API_KEY',
+    defaultValue: '',
+  );
+  static const String geoapifyAutocompleteUrl =
+      'https://api.geoapify.com/v1/geocode/autocomplete';
 
   static const String _webBaseUrl = 'http://127.0.0.1:8000/api';
   static const String _androidUsbBaseUrl = 'http://127.0.0.1:8000/api';

@@ -188,6 +188,46 @@ class CashierFlowTest extends TestCase
             ->assertJsonPath('orders.0.can_accept', true);
     }
 
+    public function test_cashier_can_mark_barista_ready_pickup_order_ready_for_pickup(): void
+    {
+        $cashier = $this->createUserWithRole('cashier');
+        $order = Order::query()->create([
+            'order_number' => 'VC-PICKUP-READY-001',
+            'source' => Order::SOURCE_MOBILE_APP,
+            'order_type' => Order::ORDER_TYPE_PICKUP,
+            'guest_name' => 'Pickup Guest',
+            'status' => Order::STATUS_READY,
+            'payment_status' => Order::PAYMENT_STATUS_PAID,
+            'subtotal' => 180,
+            'delivery_fee' => 0,
+            'total' => 180,
+            'prepared_at' => now()->subMinute(),
+            'ordered_at' => now()->subMinutes(10),
+        ]);
+
+        Sanctum::actingAs($cashier);
+
+        $this->patchJson("/api/orders/{$order->id}/status", [
+            'status' => 'ready_for_pickup',
+        ])->assertOk()
+            ->assertJsonPath('status', Order::STATUS_READY_FOR_HANDOFF)
+            ->assertJsonPath('workflow_status', 'ready_for_pickup');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => Order::STATUS_READY_FOR_HANDOFF,
+            'cashier_id' => $cashier->id,
+        ]);
+
+        $this->assertDatabaseHas('order_status_logs', [
+            'order_id' => $order->id,
+            'from_status' => Order::STATUS_READY,
+            'to_status' => Order::STATUS_READY_FOR_HANDOFF,
+            'changed_by' => $cashier->id,
+            'role' => 'cashier',
+        ]);
+    }
+
     public function test_rider_can_open_assigned_delivery_order_detail_before_accepting(): void
     {
         $cashier = $this->createUserWithRole('cashier');

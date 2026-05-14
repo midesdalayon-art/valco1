@@ -15,6 +15,7 @@ use App\Models\LoyaltyTransaction;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Rules\WithinValenciaCityAddress;
 use App\Services\DeliveryFeeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -545,7 +546,7 @@ class AccountController extends Controller
             'label' => ['required', 'string', 'max:80'],
             'contact_name' => ['required', 'string', 'max:150'],
             'contact_phone' => ['required', 'string', 'max:40'],
-            'full_address' => ['required', 'string', 'max:2000'],
+            'full_address' => ['required', 'string', 'max:2000', new WithinValenciaCityAddress()],
             'delivery_notes' => ['nullable', 'string', 'max:2000'],
             'is_default' => ['required', 'boolean'],
         ]);
@@ -594,6 +595,10 @@ class AccountController extends Controller
             'items.menuItem',
             'payments',
             'rider:id,name,email,phone',
+            'cashier:id,name,email,phone',
+            'barista:id,name,email,phone',
+            'deliveryRider:id,name,email,phone',
+            'statusLogs.changedBy.role',
         ];
 
         if (Schema::hasTable('delivery_trackings')) {

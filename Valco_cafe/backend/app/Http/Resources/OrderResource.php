@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Order;
+use App\Support\OrderWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -46,6 +47,9 @@ class OrderResource extends JsonResource
             'user_id' => $this->user_id,
             'rider_id' => $this->rider_id,
             'handled_by_user_id' => $this->handled_by_user_id,
+            'cashier_id' => $this->cashier_id,
+            'barista_id' => $this->barista_id,
+            'delivery_rider_id' => $this->delivery_rider_id,
             'locked_by' => $isLocked ? $this->locked_by : null,
             'locked_at' => $isLocked ? optional($this->locked_at)->toISOString() : null,
             'lock_expires_at' => $isLocked ? optional($lockExpiresAt)->toISOString() : null,
@@ -87,6 +91,8 @@ class OrderResource extends JsonResource
             'delivery_timeline' => array_values(array_filter($timeline, fn (array $item) => $item['timestamp'] !== null)),
             'status' => $this->status,
             'order_status' => $this->status,
+            'workflow_status' => OrderWorkflow::publicStatus($this->status),
+            'workflow_status_label' => OrderWorkflow::publicLabel($this->status),
             'preparation_status' => $this->preparationStatus(),
             'preparation_started_at' => optional($this->preparation_started_at)->toISOString(),
             'prepared_at' => optional($this->prepared_at)->toISOString(),
@@ -144,6 +150,24 @@ class OrderResource extends JsonResource
                     'phone' => $this->handledBy?->phone,
                 ];
             }),
+            'cashier' => $this->whenLoaded('cashier', fn () => [
+                'id' => $this->cashier?->id,
+                'name' => $this->cashier?->name,
+                'email' => $this->cashier?->email,
+                'phone' => $this->cashier?->phone,
+            ]),
+            'barista' => $this->whenLoaded('barista', fn () => [
+                'id' => $this->barista?->id,
+                'name' => $this->barista?->name,
+                'email' => $this->barista?->email,
+                'phone' => $this->barista?->phone,
+            ]),
+            'delivery_rider' => $this->whenLoaded('deliveryRider', fn () => [
+                'id' => $this->deliveryRider?->id,
+                'name' => $this->deliveryRider?->name,
+                'email' => $this->deliveryRider?->email,
+                'phone' => $this->deliveryRider?->phone,
+            ]),
             'locked_by_user' => $this->whenLoaded('lockedBy', function () use ($lockOwner) {
                 return [
                     'id' => $lockOwner?->id,
@@ -156,8 +180,79 @@ class OrderResource extends JsonResource
             'payments' => OrderPaymentResource::collection(
                 $this->whenLoaded('payments')
             ),
+            'status_logs' => $this->whenLoaded('statusLogs', fn () => $this->statusLogs
+                ->sortBy('changed_at')
+                ->map(fn ($log) => [
+                    'id' => $log->id,
+                    'order_id' => $log->order_id,
+                    'changed_by' => $log->changed_by,
+                    'changed_by_name' => $log->changedBy?->name,
+                    'role' => $log->role,
+                    'old_status' => $log->old_status ?? $log->from_status,
+                    'new_status' => $log->new_status ?? $log->to_status,
+                    'from_status' => $log->from_status,
+                    'to_status' => $log->to_status,
+                    'old_workflow_status' => OrderWorkflow::publicStatus($log->old_status ?? $log->from_status),
+                    'new_workflow_status' => OrderWorkflow::publicStatus($log->new_status ?? $log->to_status),
+                    'remarks' => $log->remarks,
+                    'timestamp' => optional($log->changed_at ?? $log->created_at)->toISOString(),
+                ])
+                ->values()),
+            'status_timeline' => $this->statusTimeline(),
             'available_actions' => $this->availableActions(),
         ];
+    }
+
+    private function statusTimeline(): array
+    {
+        $readyForPickupLog = $this->resource->relationLoaded('statusLogs')
+            ? $this->statusLogs
+                ->whereIn('to_status', [Order::STATUS_READY_FOR_HANDOFF, Order::STATUS_READY_FOR_PICKUP])
+                ->sortByDesc(fn ($log) => $log->changed_at ?? $log->created_at)
+                ->first()
+            : null;
+
+        return array_values(array_filter([
+            [
+                'status' => OrderWorkflow::STATUS_WAITING_PAYMENT,
+                'label' => 'Waiting Payment',
+                'timestamp' => optional($this->ordered_at ?? $this->created_at)->toISOString(),
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_PAID,
+                'label' => 'Paid',
+                'timestamp' => $this->payment_status === Order::PAYMENT_STATUS_PAID
+                    ? optional($this->payments?->sortByDesc('paid_at')->first()?->paid_at ?? $this->updated_at)->toISOString()
+                    : null,
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_IN_PREPARATION,
+                'label' => 'In Preparation',
+                'timestamp' => optional($this->preparation_started_at)->toISOString(),
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_READY,
+                'label' => 'Ready',
+                'timestamp' => optional($this->prepared_at)->toISOString(),
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_READY_FOR_PICKUP,
+                'label' => 'Ready for Pickup',
+                'timestamp' => $this->status === Order::STATUS_READY_FOR_HANDOFF
+                    ? optional($readyForPickupLog?->changed_at ?? $readyForPickupLog?->created_at ?? $this->updated_at)->toISOString()
+                    : null,
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_COMPLETED,
+                'label' => 'Completed',
+                'timestamp' => optional($this->completed_at)->toISOString(),
+            ],
+            [
+                'status' => OrderWorkflow::STATUS_CANCELLED,
+                'label' => 'Cancelled',
+                'timestamp' => optional($this->cancelled_at)->toISOString(),
+            ],
+        ], fn (array $item) => $item['timestamp'] !== null));
     }
 
     private function availableActions(): array
@@ -166,8 +261,10 @@ class OrderResource extends JsonResource
             Order::STATUS_PENDING => ['verify_payment', 'mark_paid'],
             Order::STATUS_PAID => ['mark_preparing'],
             Order::STATUS_PREPARING => ['mark_ready'],
-            Order::STATUS_READY_FOR_HANDOFF,
             Order::STATUS_READY => $this->order_type === Order::ORDER_TYPE_DELIVERY
+                ? ['mark_rider_ready']
+                : ['mark_ready_for_pickup'],
+            Order::STATUS_READY_FOR_HANDOFF => $this->order_type === Order::ORDER_TYPE_DELIVERY
                 ? ['mark_rider_ready']
                 : ['mark_completed'],
             Order::STATUS_RIDER_READY => [],

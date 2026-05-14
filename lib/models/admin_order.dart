@@ -17,6 +17,8 @@ class AdminOrder {
     this.deliveryAddress,
     this.notes,
     required this.status,
+    this.workflowStatus,
+    this.workflowStatusLabel,
     this.deliveryStatus,
     this.preparationStatus,
     this.paymentStatus,
@@ -39,6 +41,8 @@ class AdminOrder {
     this.lockedBy,
     this.proofOfDelivery,
     this.deliveryTimeline = const [],
+    this.statusTimeline = const [],
+    this.statusLogs = const [],
     this.items = const [],
     this.payments = const [],
     this.availableActions = const [],
@@ -63,6 +67,8 @@ class AdminOrder {
   final String? deliveryAddress;
   final String? notes;
   final String status;
+  final String? workflowStatus;
+  final String? workflowStatusLabel;
   final String? deliveryStatus;
   final String? preparationStatus;
   final String? paymentStatus;
@@ -85,6 +91,8 @@ class AdminOrder {
   final AdminOrderPerson? lockedBy;
   final AdminOrderProof? proofOfDelivery;
   final List<Map<String, dynamic>> deliveryTimeline;
+  final List<Map<String, dynamic>> statusTimeline;
+  final List<OrderStatusLogEntry> statusLogs;
   final List<AdminOrderItem> items;
   final List<AdminOrderPayment> payments;
   final List<String> availableActions;
@@ -125,6 +133,8 @@ class AdminOrder {
       deliveryAddress: json['delivery_address']?.toString(),
       notes: json['notes']?.toString(),
       status: json['status']?.toString() ?? '',
+      workflowStatus: json['workflow_status']?.toString(),
+      workflowStatusLabel: json['workflow_status_label']?.toString(),
       deliveryStatus: json['delivery_status']?.toString(),
       preparationStatus: json['preparation_status']?.toString(),
       paymentStatus: json['payment_status']?.toString(),
@@ -166,6 +176,17 @@ class AdminOrder {
       deliveryTimeline: json['delivery_timeline'] is List
           ? (json['delivery_timeline'] as List)
                 .whereType<Map<String, dynamic>>()
+                .toList()
+          : const [],
+      statusTimeline: json['status_timeline'] is List
+          ? (json['status_timeline'] as List)
+                .whereType<Map<String, dynamic>>()
+                .toList()
+          : const [],
+      statusLogs: json['status_logs'] is List
+          ? (json['status_logs'] as List)
+                .whereType<Map<String, dynamic>>()
+                .map(OrderStatusLogEntry.fromJson)
                 .toList()
           : const [],
       items: json['items'] is List
@@ -313,6 +334,50 @@ class AdminOrderPayment {
       changeAmount: AdminOrder._double(json['change_amount']),
       paidAt: AdminOrder._date(json['paid_at']),
       createdAt: AdminOrder._date(json['created_at']),
+    );
+  }
+}
+
+class OrderStatusLogEntry {
+  const OrderStatusLogEntry({
+    required this.id,
+    required this.orderId,
+    this.changedBy,
+    this.changedByName,
+    this.role,
+    this.oldStatus,
+    this.newStatus,
+    this.oldWorkflowStatus,
+    this.newWorkflowStatus,
+    this.remarks,
+    this.timestamp,
+  });
+
+  final int id;
+  final int orderId;
+  final int? changedBy;
+  final String? changedByName;
+  final String? role;
+  final String? oldStatus;
+  final String? newStatus;
+  final String? oldWorkflowStatus;
+  final String? newWorkflowStatus;
+  final String? remarks;
+  final DateTime? timestamp;
+
+  factory OrderStatusLogEntry.fromJson(Map<String, dynamic> json) {
+    return OrderStatusLogEntry(
+      id: json['id'] as int? ?? 0,
+      orderId: json['order_id'] as int? ?? 0,
+      changedBy: json['changed_by'] as int?,
+      changedByName: json['changed_by_name']?.toString(),
+      role: json['role']?.toString(),
+      oldStatus: (json['old_status'] ?? json['from_status'])?.toString(),
+      newStatus: (json['new_status'] ?? json['to_status'])?.toString(),
+      oldWorkflowStatus: json['old_workflow_status']?.toString(),
+      newWorkflowStatus: json['new_workflow_status']?.toString(),
+      remarks: json['remarks']?.toString(),
+      timestamp: AdminOrder._date(json['timestamp']),
     );
   }
 }

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+import ValenciaAddressInput from '../components/ValenciaAddressInput';
+import { VALENCIA_ADDRESS_ERROR, isAllowedValenciaAddress } from '../data/valenciaAddresses';
 
 export default function ProfileSetupScreen({ navigation }) {
   const { user, updateProfile } = useAuth();
@@ -24,6 +26,10 @@ export default function ProfileSetupScreen({ navigation }) {
       setError('Please complete all required fields.');
       return;
     }
+    if (!isAllowedValenciaAddress(addressLine)) {
+      setError(VALENCIA_ADDRESS_ERROR);
+      return;
+    }
     if (newPassword && !currentPassword) {
       setError('Enter your current password before setting a new one.');
       return;
@@ -36,6 +42,7 @@ export default function ProfileSetupScreen({ navigation }) {
         phone,
         locationType,
         addressLine,
+        addressCity: city,
         currentPassword,
         newPassword,
       });
@@ -49,13 +56,10 @@ export default function ProfileSetupScreen({ navigation }) {
       const validation = err?.response?.data?.errors;
       const firstValidation = validation ? Object.values(validation)[0]?.[0] : '';
       const serverError = err?.response?.status >= 500;
-      const migrationHint =
-        typeof apiMessage === 'string' &&
-        (apiMessage.includes('address_city') || apiMessage.includes('address_line'));
       if (firstValidation) {
         setError(firstValidation);
-      } else if (migrationHint) {
-        setError('Server needs a database update. Please run the backend migration.');
+      } else if (apiMessage === VALENCIA_ADDRESS_ERROR) {
+        setError(VALENCIA_ADDRESS_ERROR);
       } else if (serverError) {
         setError('Server error. Please try again in a moment.');
       } else {
@@ -124,15 +128,7 @@ export default function ProfileSetupScreen({ navigation }) {
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>2. Delivery Information</Text>
 
-            <Text style={styles.label}>Home Address / Saved Address</Text>
-            <TextInput
-              style={[styles.input, styles.inputMultiline]}
-              placeholder="Street, barangay, city"
-              placeholderTextColor="#6b5d4a"
-              value={addressLine}
-              onChangeText={setAddressLine}
-              multiline
-            />
+            <ValenciaAddressInput value={addressLine} onChangeText={setAddressLine} />
 
             <Text style={styles.label}>Landmark</Text>
             <View style={styles.lockedField}>
@@ -314,10 +310,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     color: '#e8dcc8',
-  },
-  inputMultiline: {
-    minHeight: 80,
-    textAlignVertical: 'top',
   },
   lockedField: {
     backgroundColor: '#0f0d0b',

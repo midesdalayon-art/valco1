@@ -445,11 +445,19 @@ class AuthController extends Controller
         $user = $request->user();
         $validated = $request->validated();
 
-        $user->update([
+        $payload = [
             'name' => $validated['name'],
             'phone' => $validated['phone'],
-            'password' => $validated['new_password'] ?? $user->password,
-        ]);
+            'location_type' => $validated['location_type'] ?? $user->location_type,
+            'address_line' => $validated['address_line'] ?? $user->address_line,
+            'address_city' => $validated['address_city'] ?? $user->address_city ?? 'Valencia City',
+        ];
+
+        if (! empty($validated['new_password'])) {
+            $payload['password'] = $validated['new_password'];
+        }
+
+        $user->update($payload);
 
         return response()->json($user->fresh()->load('role'));
     }

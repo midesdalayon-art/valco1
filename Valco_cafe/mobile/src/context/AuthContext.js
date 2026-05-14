@@ -79,12 +79,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const updateProfile = async ({ name, phone, locationType, addressLine, currentPassword, newPassword }) => {
+  const updateProfile = async ({
+    name,
+    phone,
+    locationType,
+    addressLine,
+    addressCity,
+    currentPassword,
+    newPassword,
+  }) => {
     const payload = {
       name,
       phone,
       location_type: locationType,
       address_line: addressLine,
+      address_city: addressCity,
       current_password: currentPassword || undefined,
       new_password: newPassword || undefined,
     };

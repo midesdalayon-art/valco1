@@ -8,6 +8,7 @@ use App\Models\Delivery;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Setting;
+use App\Support\OrderWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
@@ -108,12 +109,13 @@ class BaristaController extends Controller
         Gate::authorize('update', $order);
 
         $validated = $request->validate([
-            'status' => ['required', 'in:preparing,ready'],
+            'status' => ['required', 'in:preparing,in_preparation,ready'],
         ]);
 
-        $status = $validated['status'];
+        $status = OrderWorkflow::normalizeStatus($validated['status']);
+        $user = $request->user();
 
-        $updatedOrder = $this->runDatabaseTransaction(function () use ($id, $status) {
+        $updatedOrder = $this->runDatabaseTransaction(function () use ($id, $status, $user) {
             $lockedOrder = Order::query()
                 ->with($this->orderRelations())
                 ->lockForUpdate()
@@ -125,7 +127,21 @@ class BaristaController extends Controller
 
             Gate::authorize('update', $lockedOrder);
 
-            $lockedOrder->update($this->orderStatusPayload($lockedOrder, $status));
+            $currentStatus = $lockedOrder->status;
+            $lockedOrder->update([
+                ...$this->orderStatusPayload($lockedOrder, $status),
+                'barista_id' => $user?->id,
+            ]);
+
+            $lockedOrder->statusLogs()->create([
+                'from_status' => $currentStatus,
+                'to_status' => $lockedOrder->status,
+                'changed_by' => $user?->id,
+                'role' => OrderWorkflow::ROLE_BARISTA,
+                'remarks' => $status === Order::STATUS_READY
+                    ? 'Barista marked order ready.'
+                    : 'Barista started preparation.',
+            ]);
 
             return $lockedOrder->fresh($this->orderRelations());
         }, 'The order update could not be completed. No changes were saved.');
@@ -251,9 +267,7 @@ class BaristaController extends Controller
                 'prepared_at' => null,
             ],
             Order::STATUS_READY => [
-                // Delivery orders stop at handoff here so the cashier can
-                // explicitly release them to the rider queue.
-                'status' => Order::STATUS_READY_FOR_HANDOFF,
+                'status' => Order::STATUS_READY,
                 'preparation_started_at' => $order->preparation_started_at ?? now(),
                 'prepared_at' => now(),
             ],
